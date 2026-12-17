@@ -81,7 +81,32 @@ debug logging) for errors from the addon.
   `setProperty('IsPlayable', 'true')`; Kodi's player opens it without
   re-invoking the addon. `setContentLookup(False)` is set on every item to
   stop Kodi from probing the live stream with a HEAD/range request before
-  playback.
+  playback. NTS 1/NTS 2 are always built via the plain-audio path in
+  `list_root()` and never affected by the video-mixtapes setting below.
+- **Optional video loop for mixtapes** — `resources/settings.xml` (Kodi
+  19+ nested schema, auto-discovered by Kodi for `xbmc.python.pluginsource`
+  addons with no `addon.xml` extension needed) exposes two settings:
+  `enable_video_mixtapes` (bool, default off) and `proxy_url` (string,
+  visible only when the bool is on). When both are set, `list_mixtapes()`
+  points each mixtape's `ListItem` at `<proxy_url>/<stream.id>` instead of
+  its raw NTS CDN URL, gives it a `VideoInfoTag` instead of a
+  `MusicInfoTag` (plus `setMimeType('video/mp2t')`, since the URL is
+  extensionless), and calls `setContent(handle, 'videos')` instead of
+  `'songs')` for that directory. The addon↔proxy contract is just
+  `GET <proxy_url>/<mixtape_id>` returning a continuous MPEG-TS stream —
+  the actual proxy (an external, separate project this repo doesn't
+  implement) is expected to mux that mixtape's looping background video
+  (NTS's web player shows a mood-specific ~30s mp4 loop per mixtape, e.g.
+  `low-key-....mp4` for "Low Key") with its live audio into one combined
+  stream via ffmpeg, on demand per request — Kodi itself has no way to
+  play an independent looping video alongside a separately-streamed live
+  audio URL. There is deliberately no reachability check against the
+  configured proxy before playback: if the setting is on but the URL is
+  blank, mixtapes silently fall back to plain audio; if the URL is
+  non-blank but unreachable, the raw proxy URL is handed to Kodi exactly
+  like the CDN URL is today, and Kodi's player reports the failure itself
+  — consistent with this addon's existing "trust the URL" posture (the
+  same reason `setContentLookup(False)` exists).
 - **No "Stop" affordance** — Kodi's own player OSD already provides
   stop/pause, so the addon doesn't need to (and can't meaningfully) offer
   one.
